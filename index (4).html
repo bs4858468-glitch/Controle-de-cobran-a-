@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Controle de Cobrança</title>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+  <style>
+    body {
+      font-family: Arial;
+      background: linear-gradient(45deg, #0f2027, #203a43, #2c5364);
+      color: white;
+      text-align: center;
+      padding: 20px;
+    }
+
+    input {
+      padding: 10px;
+      margin: 5px;
+      border-radius: 5px;
+      border: none;
+    }
+
+    button {
+      padding: 10px;
+      margin: 5px;
+      border: none;
+      border-radius: 5px;
+      background: #00c6ff;
+      color: white;
+      cursor: pointer;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background: rgba(255,255,255,0.1);
+      margin: 10px;
+      padding: 10px;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<h2>Login</h2>
+<input type="email" id="email" placeholder="Email">
+<input type="password" id="senha" placeholder="Senha">
+<button onclick="login()">Entrar</button>
+
+<h2>Cadastrar Cliente</h2>
+<input type="text" id="clienteNome" placeholder="Nome do Cliente">
+<input type="number" id="valorTotal" placeholder="Valor Total">
+<input type="number" id="parcela" placeholder="Parcela Diária">
+<button onclick="addCliente()">Salvar</button>
+
+<h2>Clientes</h2>
+<ul id="listaClientes"></ul>
+
+<script>
+  // 🔥 CONFIG FIREBASE (SUBSTITUA PELOS SEUS DADOS)
+  const firebaseConfig = {
+    apiKey: "SUA_API_KEY",
+    authDomain: "SEU_DOMINIO",
+    projectId: "SEU_PROJECT_ID"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+
+  const db = firebase.firestore();
+  const auth = firebase.auth();
+
+  // 🔐 LOGIN
+  function login() {
+    let email = document.getElementById('email').value;
+    let senha = document.getElementById('senha').value;
+
+    auth.signInWithEmailAndPassword(email, senha)
+      .then(() => alert("Logado com sucesso"))
+      .catch(err => alert(err.message));
+  }
+
+  // ➕ CADASTRAR CLIENTE
+  function addCliente() {
+    let nome = document.getElementById('clienteNome').value;
+    let total = parseFloat(document.getElementById('valorTotal').value);
+    let parcela = parseFloat(document.getElementById('parcela').value);
+
+    if (!nome || !total || !parcela) {
+      alert("Preencha todos os campos");
+      return;
+    }
+
+    db.collection("clientes").add({
+      nome: nome,
+      total: total,
+      pago: 0,
+      parcela: parcela
+    });
+  }
+
+  // 🔄 LISTA EM TEMPO REAL
+  db.collection("clientes").onSnapshot(snapshot => {
+    let lista = document.getElementById("listaClientes");
+    lista.innerHTML = "";
+
+    snapshot.forEach(doc => {
+      let c = doc.data();
+      let saldo = c.total - c.pago;
+
+      let item = document.createElement("li");
+
+      item.innerHTML = `
+        <strong>${c.nome}</strong><br>
+        Pago: R$ ${c.pago.toFixed(2)} <br>
+        Saldo: R$ ${saldo.toFixed(2)} <br>
+        Parcela diária: R$ ${c.parcela.toFixed(2)} <br>
+        <button onclick="pagar('${doc.id}', ${c.parcela})">Pagar</button>
+      `;
+
+      lista.appendChild(item);
+    });
+  });
+
+  // 💰 PAGAMENTO
+  function pagar(id, valor) {
+    let ref = db.collection("clientes").doc(id);
+
+    ref.get().then(doc => {
+      let atual = doc.data().pago;
+
+      ref.update({
+        pago: atual + valor
+      });
+    });
+  }
+</script>
+
+</body>
+</html>
